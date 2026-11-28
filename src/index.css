@@ -63,6 +63,15 @@ body,
   height: 100%;
 }
 
+html,
+body {
+  /* Stops a downward swipe at the top of the page from triggering the
+     browser's native pull-to-refresh/navigation gesture — on a touch device
+     this was reloading the whole app (losing practice/revision progress)
+     from what was meant as a normal scroll or swipe gesture inside the app. */
+  overscroll-behavior-y: contain;
+}
+
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;

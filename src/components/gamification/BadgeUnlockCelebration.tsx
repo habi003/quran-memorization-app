@@ -29,11 +29,8 @@ export function BadgeUnlockCelebration({ badgeKey, onDismiss, unlockedCosmetic }
   const Icon = entry.icon
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={onDismiss}>
-      <div
-        className="animate-badge-pop flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl bg-white p-6 text-center shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="animate-badge-pop flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl bg-white p-6 text-center shadow-lg">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-amber-500 text-white">
           <Icon className="h-8 w-8" />
         </div>

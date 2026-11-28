@@ -24,6 +24,8 @@ import { AssignmentStatus } from '../components/AssignmentStatus'
 import { SurahPicker } from '../components/SurahPicker'
 import { MarkCompletedSurahs } from '../components/MarkCompletedSurahs'
 import { RevisionPicker } from '../components/RevisionPicker'
+import { ProgressCalendar } from '../components/ProgressCalendar'
+import { SurahNotes } from '../components/SurahNotes'
 import { WelcomeNamePrompt } from '../components/WelcomeNamePrompt'
 import { playTap } from '../lib/sounds'
 
@@ -48,6 +50,8 @@ export function ParentDashboard() {
   const [assigningKid, setAssigningKid] = useState<Kid | null>(null)
   const [markingCompletedKid, setMarkingCompletedKid] = useState<Kid | null>(null)
   const [revisingKid, setRevisingKid] = useState<Kid | null>(null)
+  const [viewingProgressKid, setViewingProgressKid] = useState<Kid | null>(null)
+  const [notesKid, setNotesKid] = useState<Kid | null>(null)
   const [reciterNames, setReciterNames] = useState<Record<string, string>>({})
   const [streaksByKid, setStreaksByKid] = useState<Record<string, number>>({})
   const [titlesByKid, setTitlesByKid] = useState<Record<string, string>>({})
@@ -347,6 +351,8 @@ export function ParentDashboard() {
                   onAssign={() => setAssigningKid(kid)}
                   onMarkCompleted={() => setMarkingCompletedKid(kid)}
                   onPickRevision={() => setRevisingKid(kid)}
+                  onViewProgress={() => setViewingProgressKid(kid)}
+                  onViewNotes={() => setNotesKid(kid)}
                 />
               )
             })}
@@ -386,6 +392,29 @@ export function ParentDashboard() {
       {revisingKid && (
         <RevisionPicker kidId={revisingKid.id} onConfirm={handlePickRevision} onClose={() => setRevisingKid(null)} />
       )}
+
+      {viewingProgressKid && (
+        <ProgressCalendar
+          kidId={viewingProgressKid.id}
+          kidName={viewingProgressKid.name}
+          onClose={() => setViewingProgressKid(null)}
+        />
+      )}
+
+      {notesKid &&
+        (() => {
+          const assignment = assignments[notesKid.id] ?? null
+          const surahMeta = assignment ? (surahMetaByNumber[assignment.surah_number] ?? null) : null
+          if (!assignment || !surahMeta) return null
+          return (
+            <SurahNotes
+              kidId={notesKid.id}
+              surahNumber={assignment.surah_number}
+              surahName={surahMeta.englishName}
+              onClose={() => setNotesKid(null)}
+            />
+          )
+        })()}
 
       {user && !hasCustomName(user) && <WelcomeNamePrompt suggestedName={getDisplayName(user)} />}
     </div>
