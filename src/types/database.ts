@@ -54,6 +54,16 @@ export interface PracticeLog {
   created_at: string
 }
 
+// One editable note per kid+surah+ayah — written by a parent, visible to
+// both parent and kid.
+export interface AyahNote {
+  kid_id: string
+  surah_number: number
+  ayah_number: number
+  note: string
+  updated_at: string
+}
+
 // --- alquran.cloud API response shapes (cached client-side, never stored in our DB) ---
 
 export interface ApiSurahMeta {

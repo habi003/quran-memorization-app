@@ -6,6 +6,7 @@ import type { Assignment, ApiSurahMeta, Ayah, Badge, Kid, SurahContent, TargetPe
 import { AVATAR_ICONS } from '../lib/avatarIcons'
 import { getTheme, THEMES } from '../lib/themes'
 import { fetchSurah, fetchSurahList } from '../lib/quran'
+import { getSurahNotes } from '../lib/notes'
 import {
   getActiveAssignment,
   assignmentRange,
@@ -68,6 +69,7 @@ export function KidHome() {
   const navigate = useNavigate()
   const [kid, setKid] = useState<Kid | null>(null)
   const [assignment, setAssignment] = useState<Assignment | null>(null)
+  const [surahNotes, setSurahNotes] = useState<Map<number, string>>(new Map())
   const [view, setView] = useState<PracticeView>({ kind: 'loading' })
   const [saved, setSaved] = useState(false)
   const [customizing, setCustomizing] = useState(false)
@@ -147,6 +149,10 @@ export function KidHome() {
         setView({ kind: 'no-assignment' })
         return
       }
+
+      getSurahNotes(currentKid.id, active.surah_number)
+        .then(setSurahNotes)
+        .catch(() => setSurahNotes(new Map()))
 
       const surah: SurahContent = await fetchSurah(active.surah_number, currentKid.preferred_reciter)
       const today = await computeTodaysSet(
@@ -541,6 +547,7 @@ export function KidHome() {
             ayah={view.ayahs[view.index]}
             onGotIt={handleGotIt}
             textSize={textSize}
+            note={surahNotes.get(view.ayahs[view.index].numberInSurah)}
           />
         </div>
       )}

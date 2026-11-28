@@ -19,11 +19,8 @@ export function TitleCertificateModal({ kidName, title, description, earnedAt, o
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={onDismiss}>
-      <div
-        className="animate-badge-pop flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-4 border-amber-300 bg-gradient-to-b from-amber-50 to-white p-8 text-center shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      <div className="animate-badge-pop flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-4 border-amber-300 bg-gradient-to-b from-amber-50 to-white p-8 text-center shadow-2xl">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-amber-500 text-white">
           <Award className="h-8 w-8" />
         </div>

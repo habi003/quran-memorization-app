@@ -98,11 +98,8 @@ export function MarkCompletedSurahs({ kidId, onConfirm, onClose }: MarkCompleted
   const newCount = Array.from(selected.keys()).filter((n) => !alreadyCompleted.has(n)).length
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={onClose}>
-      <div
-        className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg">
         <h2 className="mb-1 text-lg font-semibold text-slate-800">Mark surahs as already completed</h2>
         <p className="mb-4 text-sm text-slate-500">For progress from before this app — select all that apply.</p>
 
