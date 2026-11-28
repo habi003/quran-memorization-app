@@ -1,4 +1,4 @@
-import { BookPlus, RefreshCw, Check, ListChecks, Repeat, Headphones } from 'lucide-react'
+import { BookPlus, RefreshCw, Check, ListChecks, Repeat, Headphones, CalendarDays, StickyNote } from 'lucide-react'
 import type { ApiSurahMeta, Assignment, Kid } from '../types/database'
 import { AVATAR_ICONS } from '../lib/avatarIcons'
 import { getTheme } from '../lib/themes'
@@ -14,6 +14,8 @@ interface AssignmentStatusProps {
   onAssign: () => void
   onMarkCompleted: () => void
   onPickRevision: () => void
+  onViewProgress: () => void
+  onViewNotes: () => void
 }
 
 export function AssignmentStatus({
@@ -27,6 +29,8 @@ export function AssignmentStatus({
   onAssign,
   onMarkCompleted,
   onPickRevision,
+  onViewProgress,
+  onViewNotes,
 }: AssignmentStatusProps) {
   const hasRange = assignment?.start_ayah != null && assignment?.end_ayah != null
   const rangeAyahCount = hasRange ? assignment!.end_ayah! - assignment!.start_ayah! + 1 : null
@@ -80,6 +84,26 @@ export function AssignmentStatus({
       </div>
 
       <div className="flex items-center gap-1">
+        {assignment && surahMeta && (
+          <button
+            type="button"
+            onClick={onViewNotes}
+            aria-label="View or add notes for this surah"
+            title="View or add notes for this surah"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200"
+          >
+            <StickyNote className="h-4 w-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onViewProgress}
+          aria-label="View progress calendar"
+          title="View progress calendar"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200"
+        >
+          <CalendarDays className="h-4 w-4" />
+        </button>
         <button
           type="button"
           onClick={onPickRevision}

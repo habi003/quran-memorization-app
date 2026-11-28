@@ -160,12 +160,9 @@ export function SurahPicker({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 px-4 py-8" onClick={onClose}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 px-4 py-8">
       <div className="flex min-h-full items-center justify-center">
-        <div
-          className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg">
           {!selected ? (
             <>
               <h2 className="mb-4 text-lg font-semibold text-slate-800">Assign a surah</h2>

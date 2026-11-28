@@ -4,18 +4,20 @@ import type { Ayah } from '../../types/database'
 import { playTap, playSuccess } from '../../lib/sounds'
 import { TEXT_SIZES, type TextSizeScale } from '../../lib/textSize'
 import { ProgressDots } from './ProgressDots'
+import { AyahNoteBadge } from './AyahNoteBadge'
 
 interface MemorizationFlowProps {
   ayah: Ayah
   onGotIt: () => void
   textSize?: TextSizeScale
+  note?: string
 }
 
 type Step = 'listen' | 'repeat' | 'recite'
 
 // Keyed by ayah.number from the caller so this state cleanly resets when
 // advancing to the next ayah (same trick as `KidForm key={editingKid.id}`).
-export function MemorizationFlow({ ayah, onGotIt, textSize = TEXT_SIZES.medium }: MemorizationFlowProps) {
+export function MemorizationFlow({ ayah, onGotIt, textSize = TEXT_SIZES.medium, note }: MemorizationFlowProps) {
   const [step, setStep] = useState<Step>('listen')
   const [repeatCount, setRepeatCount] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -82,6 +84,8 @@ export function MemorizationFlow({ ayah, onGotIt, textSize = TEXT_SIZES.medium }
             <p className={`text-center italic text-slate-500 ${textSize.translit}`}>{ayah.transliteration}</p>
           </div>
 
+          <AyahNoteBadge note={note} />
+
           {playButton}
 
           {step === 'listen' ? (
@@ -120,6 +124,8 @@ export function MemorizationFlow({ ayah, onGotIt, textSize = TEXT_SIZES.medium }
             </p>
             <p className={`text-center italic text-slate-500 ${textSize.translit}`}>{ayah.transliteration}</p>
           </div>
+
+          <AyahNoteBadge note={note} />
 
           <button
             type="button"

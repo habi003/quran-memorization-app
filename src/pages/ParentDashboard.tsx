@@ -24,6 +24,8 @@ import { AssignmentStatus } from '../components/AssignmentStatus'
 import { SurahPicker } from '../components/SurahPicker'
 import { MarkCompletedSurahs } from '../components/MarkCompletedSurahs'
 import { RevisionPicker } from '../components/RevisionPicker'
+import { ProgressCalendar } from '../components/ProgressCalendar'
+import { SurahNotes } from '../components/SurahNotes'
 import { WelcomeNamePrompt } from '../components/WelcomeNamePrompt'
 import { playTap } from '../lib/sounds'
 
@@ -48,11 +50,20 @@ export function ParentDashboard() {
   const [assigningKid, setAssigningKid] = useState<Kid | null>(null)
   const [markingCompletedKid, setMarkingCompletedKid] = useState<Kid | null>(null)
   const [revisingKid, setRevisingKid] = useState<Kid | null>(null)
+  const [viewingProgressKid, setViewingProgressKid] = useState<Kid | null>(null)
+  const [notesKid, setNotesKid] = useState<Kid | null>(null)
   const [reciterNames, setReciterNames] = useState<Record<string, string>>({})
   const [streaksByKid, setStreaksByKid] = useState<Record<string, number>>({})
   const [titlesByKid, setTitlesByKid] = useState<Record<string, string>>({})
   const [practicedTodayByKid, setPracticedTodayByKid] = useState<Record<string, boolean>>({})
   const [isLive, setIsLive] = useState(false)
+  // Whether the family currently has at least one kid — a stable boolean the
+  // Realtime effect below can depend on instead of the `kids` array itself.
+  // Depending on `kids` directly would tear down and recreate the
+  // subscription on every single refetch (since loadKids() always produces a
+  // new array reference), causing constant resubscribe churn; this only
+  // flips on a real "zero kids" <-> "at least one kid" transition.
+  const [hasKids, setHasKids] = useState(false)
   const refetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const loadKids = useCallback(async () => {
@@ -155,27 +166,48 @@ export function ParentDashboard() {
     if (kids) loadAssignments(kids)
   }, [kids, loadAssignments])
 
-  // Live updates when the tablet reports progress. practice_log is written
-  // on every completed ayah (not just full-target completion), and mastery/
-  // badge-claim events always co-occur with a practice_log write in the same
-  // session, so this one subscription is enough to keep the whole dashboard
-  // fresh — no need to also subscribe to assignments/badges/stars_log.
-  //
-  // No `filter` is passed, relying entirely on practice_log's "owner access
-  // via kid" RLS policy to scope delivery to only this parent's own kids —
-  // postgres_changes Realtime enforces RLS using the subscriber's JWT, the
-  // same trust boundary every other query in this app already depends on.
   useEffect(() => {
-    if (!kids || kids.length === 0) return
+    setHasKids(Boolean(kids && kids.length > 0))
+  }, [kids])
+
+  // Live updates from any device — the kid's tablet during practice, or
+  // another parent device assigning a surah or adding a kid. practice_log
+  // covers ayah-by-ayah progress; assignments covers a surah being
+  // (re)assigned from elsewhere; badges covers a kid claiming a badge in Kid
+  // Mode's Customize panel, which can happen well after the practice session
+  // that earned it (so it does *not* reliably co-occur with a practice_log
+  // write, unlike mastery transitions which always do); kids covers a kid's
+  // self-serve avatar/theme/text-size/animation changes plus a new kid being
+  // added. Every path refetches via loadKids() (not loadAssignments
+  // directly) specifically so kid-level fields actually refresh too —
+  // loadAssignments alone only recomputes assignment/progress/streak data
+  // from whatever `kids` array it's handed, it never re-queries `kids`
+  // itself, so an avatar/theme change would otherwise never appear here
+  // short of a full page reload. loadKids() updates `kids` state, which the
+  // effect above cascades into a fresh loadAssignments automatically.
+  //
+  // No `filter` is passed, relying entirely on each table's "owner access
+  // via kid" RLS policy (or, for `kids`, "owner full access") to scope
+  // delivery to only this parent's own family — postgres_changes Realtime
+  // enforces RLS using the subscriber's JWT, the same trust boundary every
+  // other query in this app already depends on.
+  useEffect(() => {
+    if (!hasKids) return
+
+    function scheduleRefetch() {
+      // Debounced — a session can write several rows in quick succession
+      // (one practice_log row per ayah), and each refetch is 5+ batched
+      // queries plus a full `kids` reload.
+      if (refetchDebounceRef.current) clearTimeout(refetchDebounceRef.current)
+      refetchDebounceRef.current = setTimeout(loadKids, 600)
+    }
 
     const channel = supabase
-      .channel('practice_log-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'practice_log' }, () => {
-        // Debounced — a session can write several practice_log rows in quick
-        // succession (one per ayah), and each refetch is 5 batched queries.
-        if (refetchDebounceRef.current) clearTimeout(refetchDebounceRef.current)
-        refetchDebounceRef.current = setTimeout(() => loadAssignments(kids), 600)
-      })
+      .channel('family-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'practice_log' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'badges' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kids' }, scheduleRefetch)
       .subscribe((status) => setIsLive(status === 'SUBSCRIBED'))
 
     return () => {
@@ -183,7 +215,7 @@ export function ParentDashboard() {
       setIsLive(false)
       supabase.removeChannel(channel)
     }
-  }, [kids, loadAssignments])
+  }, [hasKids, loadKids])
 
   async function handleAssign(surahNumber: number, target: number, period: TargetPeriod, range?: AyahRange) {
     if (!assigningKid) return
@@ -319,6 +351,8 @@ export function ParentDashboard() {
                   onAssign={() => setAssigningKid(kid)}
                   onMarkCompleted={() => setMarkingCompletedKid(kid)}
                   onPickRevision={() => setRevisingKid(kid)}
+                  onViewProgress={() => setViewingProgressKid(kid)}
+                  onViewNotes={() => setNotesKid(kid)}
                 />
               )
             })}
@@ -358,6 +392,29 @@ export function ParentDashboard() {
       {revisingKid && (
         <RevisionPicker kidId={revisingKid.id} onConfirm={handlePickRevision} onClose={() => setRevisingKid(null)} />
       )}
+
+      {viewingProgressKid && (
+        <ProgressCalendar
+          kidId={viewingProgressKid.id}
+          kidName={viewingProgressKid.name}
+          onClose={() => setViewingProgressKid(null)}
+        />
+      )}
+
+      {notesKid &&
+        (() => {
+          const assignment = assignments[notesKid.id] ?? null
+          const surahMeta = assignment ? (surahMetaByNumber[assignment.surah_number] ?? null) : null
+          if (!assignment || !surahMeta) return null
+          return (
+            <SurahNotes
+              kidId={notesKid.id}
+              surahNumber={assignment.surah_number}
+              surahName={surahMeta.englishName}
+              onClose={() => setNotesKid(null)}
+            />
+          )
+        })()}
 
       {user && !hasCustomName(user) && <WelcomeNamePrompt suggestedName={getDisplayName(user)} />}
     </div>

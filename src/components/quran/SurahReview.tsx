@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, SkipBack, SkipForward, X } from 'lucide-react'
 import { fetchSurah } from '../../lib/quran'
 import { getMemorizedAyahNumbers, markAyahMemorized } from '../../lib/memorization'
+import { getSurahNotes } from '../../lib/notes'
 import type { Ayah } from '../../types/database'
 import { playTap } from '../../lib/sounds'
 import { TEXT_SIZES, type TextSizeScale } from '../../lib/textSize'
 import { ProgressDots } from './ProgressDots'
+import { AyahNoteBadge } from './AyahNoteBadge'
 
 interface SurahReviewProps {
   kidId: string
@@ -18,7 +20,6 @@ interface SurahReviewProps {
 }
 
 const FADE_MS = 500
-const PAUSE_MS = 1000
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -36,11 +37,13 @@ export function SurahReview({
   onClose,
 }: SurahReviewProps) {
   const [ayahs, setAyahs] = useState<Ayah[] | null>(null)
+  const [notes, setNotes] = useState<Map<number, string>>(new Map())
   const [displayIndex, setDisplayIndex] = useState(0)
   const [phase, setPhase] = useState<'idle' | 'out'>('idle')
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -54,26 +57,32 @@ export function SurahReview({
       .catch((err: Error) => {
         if (!cancelled) setError(err.message)
       })
+    getSurahNotes(kidId, surahNumber)
+      .then((m) => {
+        if (!cancelled) setNotes(m)
+      })
+      .catch(() => {
+        if (!cancelled) setNotes(new Map())
+      })
     return () => {
       cancelled = true
     }
   }, [kidId, surahNumber, reciterEdition])
 
   // Fades/zooms the current ayah out, swaps content, fades/zooms the next
-  // ayah in, then (for auto-advance) waits a beat before playing its audio —
-  // so moving between ayahs feels like a deliberate transition, not an
-  // instant cut. Sets `.src` and calls `.play()` directly on the element
-  // rather than waiting on React's prop-driven re-render, so audio starts
-  // reliably right after the pause instead of racing the next render.
-  async function advanceTo(nextIndex: number, { pause, autoPlay }: { pause: boolean; autoPlay: boolean }) {
+  // ayah in — so moving between ayahs feels like a deliberate transition,
+  // not an instant cut. Sets `.src` and calls `.play()` directly on the
+  // element rather than waiting on React's prop-driven re-render, so audio
+  // starts reliably right after the fade instead of racing the next render.
+  // No extra pause beyond the fade itself — revision is already-memorized
+  // material, not a new ayah to sit with, so auto-advance moves straight on.
+  async function advanceTo(nextIndex: number, { autoPlay }: { autoPlay: boolean }) {
     if (animationsEnabled) {
       setPhase('out')
       await wait(FADE_MS)
     }
     setDisplayIndex(nextIndex)
     setPhase('idle')
-
-    if (pause) await wait(PAUSE_MS)
 
     if (autoPlay && audioRef.current && ayahs) {
       audioRef.current.src = ayahs[nextIndex].audioUrl
@@ -94,14 +103,18 @@ export function SurahReview({
     }
   }
 
+  // Shared by the Skip button and a left-swipe — returns whether it actually
+  // moved, so callers can each decide what "no next ayah" means for them.
+  function goToNext() {
+    if (!ayahs || displayIndex + 1 >= ayahs.length) return false
+    advanceTo(displayIndex + 1, { autoPlay: playing })
+    return true
+  }
+
   function handleSkip() {
     if (!ayahs) return
     playTap()
-    if (displayIndex + 1 < ayahs.length) {
-      advanceTo(displayIndex + 1, { pause: false, autoPlay: playing })
-    } else {
-      onClose()
-    }
+    if (!goToNext()) onClose()
   }
 
   // Symmetric to handleSkip, for stepping backward through a long surah
@@ -109,7 +122,38 @@ export function SurahReview({
   function handlePrevious() {
     if (!ayahs || displayIndex === 0) return
     playTap()
-    advanceTo(displayIndex - 1, { pause: false, autoPlay: playing })
+    advanceTo(displayIndex - 1, { autoPlay: playing })
+  }
+
+  // Swipe left/right over the ayah card as a quicker alternative to the
+  // Previous/Skip buttons — mirrors Quranly's verse-swipe navigation. Unlike
+  // the Skip button, running off the end of the surah is a no-op rather than
+  // closing the review (an accidental edge-swipe shouldn't dismiss the whole
+  // session — the same reasoning behind no longer closing on backdrop tap).
+  const SWIPE_THRESHOLD_PX = 50
+
+  function handleTouchStart(e: React.TouchEvent) {
+    const touch = e.touches[0]
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start) return
+
+    const touch = e.changedTouches[0]
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    // Require a clearly horizontal gesture so a normal vertical scroll
+    // attempt never gets misread as a page-turn.
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return
+
+    if (dx < 0) {
+      if (goToNext()) playTap()
+    } else {
+      handlePrevious()
+    }
   }
 
   // Lets a kid tap a dot to start revising from that ayah instead of always
@@ -131,7 +175,7 @@ export function SurahReview({
       return
     }
 
-    advanceTo(index, { pause: false, autoPlay: true })
+    advanceTo(index, { autoPlay: true })
   }
 
   function handleEnded() {
@@ -139,19 +183,16 @@ export function SurahReview({
     const ayah = ayahs[displayIndex]
     markAyahMemorized(kidId, surahNumber, ayah.numberInSurah).catch(() => {})
     if (displayIndex + 1 < ayahs.length) {
-      advanceTo(displayIndex + 1, { pause: true, autoPlay: true })
+      advanceTo(displayIndex + 1, { autoPlay: true })
     } else {
       setPlaying(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 px-4 py-8" onClick={onClose}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 px-4 py-8">
       <div className="flex min-h-full items-center justify-center">
-        <div
-          className="animate-pop flex w-full max-w-sm flex-col items-center gap-6 rounded-2xl bg-white p-6 text-center shadow-lg"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="animate-pop flex w-full max-w-sm flex-col items-center gap-6 rounded-2xl bg-white p-6 text-center shadow-lg">
           <div className="relative flex w-full items-center justify-center">
             <p className="text-sm font-semibold text-slate-700">Revising {surahName}</p>
             <button
@@ -187,6 +228,8 @@ export function SurahReview({
 
               <div
                 key={displayIndex}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
                 className={`flex w-full flex-col items-center justify-center gap-3 ${textSize.minHeight} ${
                   animationsEnabled
                     ? `transition-all duration-500 ease-in-out ${
@@ -202,6 +245,8 @@ export function SurahReview({
                   {ayahs[displayIndex].transliteration}
                 </p>
               </div>
+
+              <AyahNoteBadge note={notes.get(ayahs[displayIndex].numberInSurah)} />
 
               <div className="flex items-center gap-4">
                 <button

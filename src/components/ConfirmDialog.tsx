@@ -18,14 +18,8 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-      onClick={onCancel}
-    >
-      <div
-        className="animate-pop w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="animate-pop w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg">
         <h2 className="mb-2 text-lg font-semibold text-slate-800">{title}</h2>
         <p className="mb-6 text-sm text-slate-600">{message}</p>
         <div className="flex justify-center gap-3">

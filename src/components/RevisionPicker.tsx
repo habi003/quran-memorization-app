@@ -80,12 +80,9 @@ export function RevisionPicker({ kidId, onConfirm, onClose }: RevisionPickerProp
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 px-4 py-8" onClick={onClose}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 px-4 py-8">
       <div className="flex min-h-full items-center justify-center">
-        <div
-          className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="animate-pop flex w-full max-w-sm flex-col items-center rounded-2xl bg-white p-6 text-center shadow-lg">
           <h2 className="mb-1 text-lg font-semibold text-slate-800">Pick a surah to revise</h2>
           <p className="mb-4 text-sm text-slate-500">
             Prioritize a completed surah in "Time to revise!" — leave nothing selected to keep the usual rotation.
