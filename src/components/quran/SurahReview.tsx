@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, SkipBack, SkipForward, X } from 'lucide-react'
 import { fetchSurah } from '../../lib/quran'
-import { getMemorizedAyahNumbers, markAyahMemorized } from '../../lib/memorization'
+import { getMemorizedAyahNumbers, logPracticeSessionComplete, markAyahMemorized } from '../../lib/memorization'
 import { getSurahNotes } from '../../lib/notes'
 import type { Ayah } from '../../types/database'
 import { playTap } from '../../lib/sounds'
@@ -27,6 +27,8 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 // Listen/Repeat/Recite gating, just an auto-advancing playlist. Bumps
 // last_reviewed_at per ayah as it plays, which is what keeps the
 // least-recently-reviewed rotation (getSurahsForReview) fair over time.
+// Also logs practice_log same as new memorization, so a revision-only day
+// still counts toward the streak.
 export function SurahReview({
   kidId,
   reciterEdition,
@@ -199,6 +201,10 @@ export function SurahReview({
     if (!ayahs) return
     const ayah = ayahs[displayIndex]
     markAyahMemorized(kidId, surahNumber, ayah.numberInSurah).catch(() => {})
+    // Revision counts toward the daily streak too, same as new memorization
+    // — a kid who's done their day's new ayahs and spends the rest of it
+    // revising old surahs shouldn't come away with a broken streak.
+    logPracticeSessionComplete(kidId).catch(() => {})
     if (displayIndex + 1 < ayahs.length) {
       advanceTo(displayIndex + 1, { autoPlay: true })
     } else {

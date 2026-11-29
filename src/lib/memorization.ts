@@ -11,16 +11,15 @@ export function todayLocalDate(): string {
   return `${y}-${m}-${day}`
 }
 
-// Calendar week starting Monday — matches "assigns 5 ayahs to memorize by
+// Calendar week starting Sunday — matches "assigns 5 ayahs to memorize by
 // next week" (a fixed weekly window, not a rolling 7 days from assignment).
 function weekStartLocalDate(): Date {
   const d = new Date()
   const day = d.getDay() // 0=Sun..6=Sat
-  const diffToMonday = day === 0 ? 6 : day - 1
-  const monday = new Date(d)
-  monday.setDate(d.getDate() - diffToMonday)
-  monday.setHours(0, 0, 0, 0)
-  return monday
+  const sunday = new Date(d)
+  sunday.setDate(d.getDate() - day)
+  sunday.setHours(0, 0, 0, 0)
+  return sunday
 }
 
 // Returns the kid's current assignment regardless of status — not just
