@@ -85,10 +85,27 @@ export function SurahReview({
     setPhase('idle')
 
     if (autoPlay && audioRef.current && ayahs) {
-      audioRef.current.src = ayahs[nextIndex].audioUrl
-      audioRef.current.play()
-      setPlaying(true)
+      playAyah(audioRef.current, ayahs[nextIndex].audioUrl)
     }
+  }
+
+  // Reassigning `.src` and calling `.play()` back-to-back can have the play
+  // request rejected (e.g. AbortError) if the element hasn't finished
+  // processing the new source yet — silently, since nothing here previously
+  // awaited or caught the Promise .play() returns. Removing the artificial
+  // pause that used to sit between an ayah ending and the next one starting
+  // (see advanceTo above) made this failure far more frequent in practice:
+  // the next ayah would show but never actually play, leaving the kid to
+  // tap Play/Skip manually. Retrying once after a short beat papers over the
+  // element not being ready yet without reintroducing a user-visible delay.
+  function playAyah(audio: HTMLAudioElement, src: string) {
+    audio.src = src
+    setPlaying(true)
+    audio.play().catch(() => {
+      setTimeout(() => {
+        audio.play().catch(() => setPlaying(false))
+      }, 150)
+    })
   }
 
   function handlePlayPause() {
