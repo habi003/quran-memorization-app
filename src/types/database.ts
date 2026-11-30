@@ -58,6 +58,76 @@ export interface PracticeLog {
   created_at: string
 }
 
+// --- Reading track (Qaida — milestone 6) ---
+
+export type QaidaItemType =
+  | 'letter_isolated'
+  | 'letter_word_pair'
+  | 'letter_grid_drill'
+  | 'position_forms'
+  | 'similar_letters'
+  | 'syllable_build'
+  | 'word_reading'
+  | 'phrase_reading'
+  | 'sentence_reading'
+  | 'paragraph_reading'
+  | 'quranic_example'
+  | 'rule_comparison'
+
+export interface QaidaUnit {
+  id: string
+  unit_number: number
+  title_ar: string
+}
+
+export interface QaidaLesson {
+  id: string
+  unit_id: string
+  lesson_number: number
+  title_ar: string | null
+  page_number: number | null
+  teacher_note_ar: string | null
+  order_index: number
+}
+
+// content's shape depends on item_type — see the item_type reference table
+// in PROJECT_SPEC.md §4.3. Kept loosely typed rather than a per-type union,
+// since it's read generically by QaidaItemDisplay's item_type switch and
+// written generically by the parent entry form; narrowing happens at the
+// point of use, not at the fetch boundary.
+export interface QaidaItem {
+  id: string
+  lesson_id: string
+  order_index: number
+  item_type: QaidaItemType
+  content: Record<string, string | string[]>
+  created_at: string
+}
+
+export type ReadingStatus = 'not_started' | 'in_progress' | 'mastered'
+
+export interface ReadingProgress {
+  kid_id: string
+  lesson_id: string
+  status: ReadingStatus
+  last_practiced_at: string | null
+}
+
+// A pointer, not a status — the teacher's pace doesn't map cleanly to
+// "lesson complete," so this just tracks where to resume.
+export interface KidReadingPosition {
+  kid_id: string
+  current_lesson_id: string | null
+  current_item_index: number
+  updated_at: string
+}
+
+export interface ReadingLog {
+  kid_id: string
+  date: string
+  items_completed: number
+}
+
 // One editable note per kid+surah+ayah — written by a parent, visible to
 // both parent and kid.
 export interface AyahNote {

@@ -1,10 +1,13 @@
 import { supabase } from './supabase'
-import { getMasteredSurahNumbers } from './memorization'
+import { getMasteredSurahNumbers, todayLocalDate } from './memorization'
+import { getMasteredLessonCount, getQaidaUnits } from './qaida'
 import type { Badge, StarsReason } from '../types/database'
 
 export const STAR_AMOUNTS = {
   ayah_complete: 5,
   surah_complete: 25,
+  item_complete: 5,
+  lesson_complete: 15,
 } as const
 
 export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 180, 365] as const
@@ -177,6 +180,7 @@ export async function processAyahComplete(kidId: string): Promise<AyahCompleteRe
   for (const threshold of STREAK_MILESTONES) {
     if (streak >= threshold) await recordPendingBadge(kidId, `streak_${threshold}`)
   }
+  await checkPerfectDay(kidId)
 
   return { starsAwarded: STAR_AMOUNTS.ayah_complete, streak }
 }
@@ -217,4 +221,56 @@ export async function checkAndAwardSurahCompleteBadge(kidId: string, surahNumber
   const masteredCount = (await getMasteredSurahNumbers(kidId)).length
   await recordSurahCountMilestones(kidId, masteredCount)
   return claimed
+}
+
+// Both tracks completed on the same calendar day — checked from both
+// processAyahComplete and processReadingItemComplete (whichever track
+// finishes second on a given day is the one that actually crosses this),
+// rather than from a single call site, so neither track needs to know
+// about the other to make this work.
+async function checkPerfectDay(kidId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('practice_log')
+    .select('track')
+    .eq('kid_id', kidId)
+    .eq('date', todayLocalDate())
+    .eq('completed', true)
+  if (error) throw error
+  const tracks = new Set((data ?? []).map((r) => r.track as string))
+  if (tracks.has('memorization') && tracks.has('reading')) {
+    await recordPendingBadge(kidId, 'perfect_day')
+  }
+}
+
+export interface ReadingItemCompleteResult {
+  starsAwarded: number
+}
+
+// Called from the reading practice flow after a Qaida item is completed.
+// unitId/lessonJustMastered come from the caller (KidHome already has the
+// current lesson loaded) rather than re-fetched here, same reasoning as
+// processSurahComplete receiving surahNumber instead of looking it up.
+export async function processReadingItemComplete(
+  kidId: string,
+  unitId: string,
+  lessonJustMastered: boolean,
+): Promise<ReadingItemCompleteResult> {
+  await awardStars(kidId, STAR_AMOUNTS.item_complete, 'item_complete')
+  await recordPendingBadge(kidId, 'first_lesson')
+  let starsAwarded = STAR_AMOUNTS.item_complete
+
+  if (lessonJustMastered) {
+    await awardStars(kidId, STAR_AMOUNTS.lesson_complete, 'lesson_complete')
+    starsAwarded += STAR_AMOUNTS.lesson_complete
+
+    const units = await getQaidaUnits()
+    const unit1 = units.find((u) => u.unit_number === 1)
+    if (unit1 && unit1.id === unitId) {
+      const { mastered, total } = await getMasteredLessonCount(kidId, unit1.id)
+      if (total > 0 && mastered === total) await recordPendingBadge(kidId, 'unit_1_complete')
+    }
+  }
+
+  await checkPerfectDay(kidId)
+  return { starsAwarded }
 }

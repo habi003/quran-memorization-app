@@ -14,6 +14,9 @@ interface BadgeShelfProps {
 
 const FIXED_BADGE_KEYS = [
   'first_ayah',
+  'first_lesson',
+  'perfect_day',
+  'unit_1_complete',
   ...STREAK_MILESTONES.map((t) => `streak_${t}`),
   ...SURAH_MILESTONES.map((c) => milestoneSurahBadgeKey(c)),
 ]

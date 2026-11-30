@@ -287,9 +287,9 @@ Per kid: today's status (done/not done, both tracks), streak, weekly history (sm
 2. ✅ App scaffold (Vite + React), auth wiring, kid-profile picker + parent-mode PIN gate.
 3. ✅ Memorization core: assignment → fetch from alquran.cloud → cache → display → audio → the listen/repeat/recite-alone 3-step flow → writes to `practice_log` and `memorization_progress`. Grew several rounds of follow-up polish beyond the initial build (daily/weekly targets, per-kid theme/text-size/animation settings, surah English-meaning display, revise-while-waiting for the next assignment, prefilled assignment-change dialog).
 4. ✅ Gamification layer: `stars_log` writes on item completion, streak calculation, badge-unlock checks, badge shelf UI. Grew well beyond the original sketch — see §4.4/§7: more streak tiers, surah-count milestones with titles, claim-to-unlock UX, in-app certificates, cosmetic avatar/theme unlocks.
-5. Parent dashboard with Realtime subscription on `practice_log`. **Next up.**
-6. Reading track: lesson/item entry screen (parent) + item-type renderer with the lighter hear/repeat/read-yourself flow (kid) + `kid_reading_position` advance logic.
-7. Sabaq/sabqi/manzil review query, weighted toward manzil.
+5. ✅ Parent dashboard with Realtime: grew beyond a single `practice_log` subscription — also covers `assignments`, `badges`, and `kids`, since badge *claims* and kid-level self-serve profile changes don't reliably co-occur with a `practice_log` write the way memorization-mastery transitions do.
+6. ✅ Reading track: lesson/item entry screen (parent, `ParentQaida.tsx`) + item-type renderer with the lighter hear/repeat/read-yourself flow (kid, `ReadingFlow.tsx`) + `kid_reading_position` advance logic (`computeTodaysReadingSet`, rolls over to the next lesson by `order_index` once the current one's items are exhausted). Added a `reading_log` table beyond the original schema (daily item-count cap — nothing else in the reading schema has a per-item historical timestamp to derive "how many new items today" from). All 7 units seeded; only Unit 1 Lesson 1 has real item content (the worked §6 example) — the rest is entered incrementally as the teacher progresses, same strategy as §6 describes. `first_lesson`/`perfect_day`/`unit_1_complete` badges (§4.4) are now reachable.
+7. Sabaq/sabqi/manzil review query, weighted toward manzil. **Next up.**
 8. PWA manifest + service worker for offline caching + deploy.
 
 ## 10. Decisions Log
