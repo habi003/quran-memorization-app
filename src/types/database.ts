@@ -41,6 +41,10 @@ export interface MemorizationProgress {
   status: MemorizationStatus
   review_bucket: ReviewBucket
   last_reviewed_at: string | null
+  // Set once, the first time status becomes 'memorized' — a DB trigger
+  // enforces this never changes afterward, unlike last_reviewed_at (which
+  // revision also bumps, for the least-recently-reviewed rotation's sake).
+  memorized_at: string | null
 }
 
 export type PracticeTrack = 'memorization' | 'reading'
