@@ -1,4 +1,18 @@
-import { Award, BookMarked, Crown, Flame, Gem, Medal, Sparkles, Star, Trophy, type LucideIcon } from 'lucide-react'
+import {
+  Award,
+  BookMarked,
+  BookOpen,
+  Crown,
+  Flame,
+  Gem,
+  GraduationCap,
+  Medal,
+  Sparkles,
+  Star,
+  Sunrise,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react'
 import { milestoneSurahBadgeKey, surahCompleteBadgeKey } from './gamification'
 
 export interface BadgeCatalogEntry {
@@ -8,14 +22,27 @@ export interface BadgeCatalogEntry {
 }
 
 // App copy, not data — matches the frontend-constant pattern used for
-// AVATAR_ICONS (avatarIcons.ts). Only badges reachable this milestone;
-// first_lesson/perfect_day/unit_1_complete are added once the reading track
-// (milestone 6) exists.
+// AVATAR_ICONS (avatarIcons.ts).
 export const BADGE_CATALOG: Record<string, BadgeCatalogEntry> = {
   first_ayah: {
     label: 'First Ayah',
     description: 'Memorized your very first ayah!',
     icon: Sparkles,
+  },
+  first_lesson: {
+    label: 'First Lesson',
+    description: 'Completed your very first reading item!',
+    icon: BookOpen,
+  },
+  perfect_day: {
+    label: 'Perfect Day',
+    description: 'Practiced both memorization and reading on the same day.',
+    icon: Sunrise,
+  },
+  unit_1_complete: {
+    label: 'Unit 1 Complete',
+    description: 'Mastered every lesson in Unit 1 of the Qaida book!',
+    icon: GraduationCap,
   },
   streak_3: { label: '3-Day Streak', description: 'Practiced 3 days in a row.', icon: Flame },
   streak_7: { label: '7-Day Streak', description: 'Practiced 7 days in a row.', icon: Flame },

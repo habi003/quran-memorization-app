@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Settings } from 'lucide-react'
+import { Settings, PenLine } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { hasPin } from '../lib/pin'
 import { fetchSurahList, fetchReciters } from '../lib/quran'
@@ -254,6 +254,11 @@ export function ParentDashboard() {
     navigate('/parent/settings')
   }
 
+  function goToQaida() {
+    playTap()
+    navigate('/parent/qaida')
+  }
+
   if (kids === null) return <LoadingScreen />
 
   return (
@@ -276,6 +281,15 @@ export function ParentDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <ModeToggle mode="parent" onSwitch={switchToKidMode} />
+          <button
+            type="button"
+            onClick={goToQaida}
+            aria-label="Qaida content"
+            title="Qaida content"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200 active:scale-90"
+          >
+            <PenLine className="h-5 w-5" />
+          </button>
           <button
             type="button"
             onClick={goToSettings}

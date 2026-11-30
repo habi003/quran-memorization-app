@@ -10,6 +10,7 @@ import { KidHome } from '../pages/KidHome'
 import { ParentDashboard } from '../pages/ParentDashboard'
 import { ParentUnlock } from '../pages/ParentUnlock'
 import { ParentSettings } from '../pages/ParentSettings'
+import { ParentQaida } from '../pages/ParentQaida'
 import { NotFound } from '../pages/NotFound'
 
 function RootRedirect() {
@@ -34,6 +35,7 @@ export function AppRoutes() {
           <Route element={<RequireParentUnlock />}>
             <Route path="/parent" element={<ParentDashboard />} />
             <Route path="/parent/settings" element={<ParentSettings />} />
+            <Route path="/parent/qaida" element={<ParentQaida />} />
           </Route>
         </Route>
       </Route>
