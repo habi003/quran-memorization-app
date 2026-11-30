@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Settings2, RotateCcw, BookOpen } from 'lucide-react'
+import { Settings2, RotateCcw, BookOpen, PenLine } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import type { Assignment, ApiSurahMeta, Ayah, Badge, Kid, SurahContent, TargetPeriod } from '../types/database'
+import type { Assignment, ApiSurahMeta, Ayah, Badge, Kid, QaidaItem, QaidaLesson, SurahContent, TargetPeriod } from '../types/database'
 import { AVATAR_ICONS } from '../lib/avatarIcons'
 import { getTheme, THEMES } from '../lib/themes'
 import { fetchSurah, fetchSurahList } from '../lib/quran'
@@ -17,7 +17,15 @@ import {
   getSurahsForReview,
   getMasteredSurahNumbers,
 } from '../lib/memorization'
-import { claimBadge, computeStreak, getBadges, processAyahComplete, processSurahComplete } from '../lib/gamification'
+import { computeTodaysReadingSet, markReadingItemComplete } from '../lib/qaida'
+import {
+  claimBadge,
+  computeStreak,
+  getBadges,
+  processAyahComplete,
+  processReadingItemComplete,
+  processSurahComplete,
+} from '../lib/gamification'
 import { BADGE_CATALOG, TITLE_CATALOG, getCurrentTitle } from '../lib/badgeCatalog'
 import {
   COSMETIC_UNLOCKS,
@@ -33,6 +41,7 @@ import { BackButton } from '../components/BackButton'
 import { MemorizationFlow } from '../components/quran/MemorizationFlow'
 import { ProgressDots } from '../components/quran/ProgressDots'
 import { SurahReview } from '../components/quran/SurahReview'
+import { ReadingFlow } from '../components/reading/ReadingFlow'
 import { StreakFlame } from '../components/gamification/StreakFlame'
 import { StarsChip } from '../components/gamification/StarsChip'
 import { BadgeUnlockCelebration } from '../components/gamification/BadgeUnlockCelebration'
@@ -64,6 +73,21 @@ type PracticeView =
     }
   | { kind: 'error'; message: string }
 
+type ReadingView =
+  | { kind: 'loading' }
+  | { kind: 'no-lesson-assigned' }
+  | { kind: 'caught-up' }
+  | { kind: 'done-for-today'; itemsCompletedToday: number }
+  | {
+      kind: 'item'
+      lesson: QaidaLesson
+      item: QaidaItem
+      itemIndexInLesson: number
+      totalItemsInLesson: number
+      itemsCompletedToday: number
+    }
+  | { kind: 'error'; message: string }
+
 export function KidHome() {
   const { kidId } = useParams()
   const navigate = useNavigate()
@@ -71,6 +95,7 @@ export function KidHome() {
   const [assignment, setAssignment] = useState<Assignment | null>(null)
   const [surahNotes, setSurahNotes] = useState<Map<number, string>>(new Map())
   const [view, setView] = useState<PracticeView>({ kind: 'loading' })
+  const [readingView, setReadingView] = useState<ReadingView>({ kind: 'loading' })
   const [saved, setSaved] = useState(false)
   const [customizing, setCustomizing] = useState(false)
   const [reviewSurahs, setReviewSurahs] = useState<ApiSurahMeta[]>([])
@@ -198,6 +223,27 @@ export function KidHome() {
     }
   }, [])
 
+  const loadReading = useCallback(async (currentKidId: string) => {
+    setReadingView({ kind: 'loading' })
+    try {
+      const today = await computeTodaysReadingSet(currentKidId)
+      if (today.kind === 'item') {
+        setReadingView({
+          kind: 'item',
+          lesson: today.lesson,
+          item: today.item,
+          itemIndexInLesson: today.itemIndexInLesson,
+          totalItemsInLesson: today.totalItemsInLesson,
+          itemsCompletedToday: today.itemsCompletedToday,
+        })
+      } else {
+        setReadingView(today)
+      }
+    } catch (err) {
+      setReadingView({ kind: 'error', message: (err as Error).message })
+    }
+  }, [])
+
   const loadReviewSurahs = useCallback(async (currentKidId: string) => {
     try {
       const [numbers, allSurahs] = await Promise.all([getSurahsForReview(currentKidId, 3), fetchSurahList()])
@@ -244,6 +290,7 @@ export function KidHome() {
         const k = data as Kid
         setKid(k)
         loadPractice(k)
+        loadReading(k.id)
         loadReviewSurahs(k.id)
         loadGamification(k.id)
       })
@@ -251,7 +298,7 @@ export function KidHome() {
     return () => {
       cancelled = true
     }
-  }, [kidId, loadPractice, loadReviewSurahs, loadGamification])
+  }, [kidId, loadPractice, loadReading, loadReviewSurahs, loadGamification])
 
   async function handleGotIt() {
     if (view.kind !== 'session' || !kid || !assignment) return
@@ -338,6 +385,41 @@ export function KidHome() {
     } catch (err) {
       setView({ kind: 'error', message: (err as Error).message })
     }
+  }
+
+  async function handleReadingGotIt() {
+    if (readingView.kind !== 'item' || !kid) return
+    const { lesson, itemIndexInLesson, totalItemsInLesson } = readingView
+
+    let lessonJustMastered = false
+    try {
+      const result = await markReadingItemComplete(kid.id, lesson.id, itemIndexInLesson, totalItemsInLesson)
+      lessonJustMastered = result.lessonJustMastered
+    } catch (err) {
+      setReadingView({ kind: 'error', message: (err as Error).message })
+      return
+    }
+
+    try {
+      await logPracticeSessionComplete(kid.id, 'reading')
+    } catch (err) {
+      setReadingView({ kind: 'error', message: (err as Error).message })
+      return
+    }
+
+    // Gamification is bonus feedback, same treatment as handleGotIt — never
+    // blocks the reading flow on a network hiccup here.
+    try {
+      const result = await processReadingItemComplete(kid.id, lesson.unit_id, lessonJustMastered)
+      setKid((k) => (k ? { ...k, stars_balance: k.stars_balance + result.starsAwarded } : k))
+      setBadges(await getBadges(kid.id))
+    } catch (err) {
+      console.error('Gamification update failed:', err)
+    }
+
+    // Re-derive fresh rather than tracking position/count incrementally
+    // client-side — same reasoning as handleGotIt's re-derive at period end.
+    await loadReading(kid.id)
   }
 
   // Tapping a pending badge in the Badge Shelf is the "unlock" moment itself
@@ -549,6 +631,40 @@ export function KidHome() {
             textSize={textSize}
             note={surahNotes.get(view.ayahs[view.index].numberInSurah)}
           />
+        </div>
+      )}
+
+      {readingView.kind !== 'loading' && readingView.kind !== 'no-lesson-assigned' && (
+        <div className="flex w-full flex-col items-center gap-3 border-t border-black/5 pt-6">
+          <h2 className={`flex items-center gap-1.5 text-sm font-semibold ${theme.bodyText}`}>
+            <PenLine className="h-4 w-4" /> Reading practice
+          </h2>
+
+          {readingView.kind === 'error' && <p className="text-sm text-red-600">{readingView.message}</p>}
+
+          {readingView.kind === 'caught-up' && (
+            <p className={theme.bodyText}>You're all caught up! Ask a parent to add the next lesson.</p>
+          )}
+
+          {readingView.kind === 'done-for-today' && (
+            <p className={theme.bodyText}>Done reading for today! New lines tomorrow. 🌟</p>
+          )}
+
+          {readingView.kind === 'item' && (
+            <div className="flex flex-col items-center gap-6">
+              {readingView.lesson.title_ar && (
+                <p className={`text-sm font-medium ${theme.bodyText}`} dir="rtl">
+                  {readingView.lesson.title_ar}
+                </p>
+              )}
+              <ReadingFlow
+                key={readingView.item.id}
+                item={readingView.item}
+                onGotIt={handleReadingGotIt}
+                textSize={textSize}
+              />
+            </div>
+          )}
         </div>
       )}
 

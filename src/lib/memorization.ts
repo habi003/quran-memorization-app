@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Assignment, MemorizationProgress, SurahContent } from '../types/database'
+import type { Assignment, MemorizationProgress, PracticeTrack, SurahContent } from '../types/database'
 
 export type TargetPeriod = 'daily' | 'weekly'
 
@@ -208,13 +208,10 @@ export async function markAyahMemorized(kidId: string, surahNumber: number, ayah
 // (a weekly target could otherwise go days without ever writing a row even
 // though the kid practiced). The upsert makes repeat calls the same day
 // harmless.
-export async function logPracticeSessionComplete(kidId: string): Promise<void> {
+export async function logPracticeSessionComplete(kidId: string, track: PracticeTrack = 'memorization'): Promise<void> {
   const { error } = await supabase
     .from('practice_log')
-    .upsert(
-      { kid_id: kidId, date: todayLocalDate(), track: 'memorization', completed: true },
-      { onConflict: 'kid_id,date,track' },
-    )
+    .upsert({ kid_id: kidId, date: todayLocalDate(), track, completed: true }, { onConflict: 'kid_id,date,track' })
   if (error) throw error
 }
 
