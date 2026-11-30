@@ -125,12 +125,19 @@ export type TodaysSet =
   | { kind: 'done-for-period'; period: TargetPeriod; doneInPeriod: number; target: number }
   | { kind: 'session'; ayahs: SurahContent['ayahs']; period: TargetPeriod; doneInPeriod: number; target: number }
 
-// Uses memorization_progress.last_reviewed_at as a same-period cap instead of
-// a naive "next N unmemorized" recompute, so resuming mid-period doesn't
+// Uses memorization_progress.memorized_at as a same-period cap instead of a
+// naive "next N unmemorized" recompute, so resuming mid-period doesn't
 // overshoot the target (completing ayah 1 shouldn't make ayah 2 *and* 3
 // "next"). Daily periods cap by calendar day; weekly periods cap by calendar
-// week (Monday start) — a weekly target has no forced daily pacing, whatever
+// week (Sunday start) — a weekly target has no forced daily pacing, whatever
 // is left in the week's quota is all available in one sitting.
+//
+// Deliberately memorized_at, not last_reviewed_at — the latter also gets
+// bumped by revision (including revising an ayah that's part of this same
+// still-in-progress assignment, via "Revise {surah} from the start" on the
+// done-for-period screen), which would otherwise make an ayah look
+// freshly-completed today/this-week and incorrectly re-block an
+// already-exhausted period's quota even though nothing new was memorized.
 export async function computeTodaysSet(
   kidId: string,
   surahNumber: number,
@@ -141,12 +148,12 @@ export async function computeTodaysSet(
 ): Promise<TodaysSet> {
   const { data, error } = await supabase
     .from('memorization_progress')
-    .select('ayah_number, status, last_reviewed_at')
+    .select('ayah_number, status, memorized_at')
     .eq('kid_id', kidId)
     .eq('surah_number', surahNumber)
   if (error) throw error
 
-  const rows = (data ?? []) as Pick<MemorizationProgress, 'ayah_number' | 'status' | 'last_reviewed_at'>[]
+  const rows = (data ?? []) as Pick<MemorizationProgress, 'ayah_number' | 'status' | 'memorized_at'>[]
   const memorized = new Set(rows.filter((r) => r.status === 'memorized').map((r) => r.ayah_number))
 
   // A range scopes the assignment to part of the surah — the working pool
@@ -163,8 +170,8 @@ export async function computeTodaysSet(
   const periodStart = period === 'weekly' ? weekStartLocalDate() : null
   const today = todayLocalDate()
   const doneInPeriod = rows.filter((r) => {
-    if (r.status !== 'memorized' || !r.last_reviewed_at) return false
-    return period === 'weekly' ? new Date(r.last_reviewed_at) >= periodStart! : r.last_reviewed_at.startsWith(today)
+    if (r.status !== 'memorized' || !r.memorized_at) return false
+    return period === 'weekly' ? new Date(r.memorized_at) >= periodStart! : r.memorized_at.startsWith(today)
   }).length
 
   const remainingSlots = Math.max(0, target - doneInPeriod)
